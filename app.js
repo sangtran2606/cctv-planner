@@ -88,6 +88,13 @@
   const canvasContainer = $('canvasContainer');
   const stageMount = $('stageMount');
   const toolHint = $('toolHint');
+  const pageNavRow = $('pageNavRow');
+  const zoomRow = $('zoomRow');
+  const pageSectionTitle = $('pageSectionTitle');
+  const mobileToolbar = $('mobileToolbar');
+  const mobileCanvasControls = $('mobileCanvasControls');
+  const mFinishCable = $('mFinishCable');
+  const mCancelCable = $('mCancelCable');
 
   const toolHints = {
     select: 'Chọn để kéo vị trí. Click đối tượng để sửa tên/xóa. Bấm Delete hoặc nút \"Xóa đối tượng\" để xóa.',
@@ -1246,8 +1253,51 @@
     await downloadBlob(pdfBlob, name + '_bao-cao.pdf');
     setStatus('Đã xuất báo cáo PDF (kèm bản vẽ đánh dấu và bảng tính).');
   }
+  // -------------------- Mobile layout --------------------
+  const mobileOrigins = new Map();
+  function moveForMobile(el, target) {
+    if (!el) return;
+    if (!mobileOrigins.has(el)) mobileOrigins.set(el, { parent: el.parentNode, next: el.nextSibling });
+    if (el.parentNode !== target) target.appendChild(el);
+  }
+  function restoreFromMobile(el) {
+    if (!el) return;
+    const o = mobileOrigins.get(el);
+    if (o && el.parentNode !== o.parent) o.parent.insertBefore(el, o.next);
+  }
+  function setMobileTab(tab) {
+    document.body.classList.toggle('sheet-settings', tab === 'settings');
+    document.body.classList.toggle('sheet-results', tab === 'results');
+    document.querySelectorAll('[data-mobile-tab]').forEach(b => {
+      b.classList.toggle('active', b.dataset.mobileTab === tab);
+    });
+  }
+  function setupMobileLayout() {
+    const forceMobile = new URLSearchParams(window.location.search).get('mobile') === '1';
+    const isMobile = forceMobile || window.matchMedia('(max-width: 768px)').matches;
+    const grid = document.querySelector('.tool-grid');
+    if (isMobile) {
+      moveForMobile(grid, mobileToolbar);
+      moveForMobile(pageNavRow, mobileCanvasControls);
+      moveForMobile(zoomRow, mobileCanvasControls);
+      if (pageSectionTitle) pageSectionTitle.style.display = 'none';
+      requestAnimationFrame(() => {
+        const topbar = document.querySelector('.topbar');
+        if (topbar) document.documentElement.style.setProperty('--mobile-top', Math.round(topbar.getBoundingClientRect().height) + 'px');
+      });
+    } else {
+      restoreFromMobile(grid);
+      restoreFromMobile(pageNavRow);
+      restoreFromMobile(zoomRow);
+      if (pageSectionTitle) pageSectionTitle.style.display = '';
+      document.body.classList.remove('sheet-settings', 'sheet-results');
+    }
+  }
+
   // -------------------- Events / init --------------------
   function renderCableDraftBox() {
+    if (mFinishCable) mFinishCable.style.display = state.cableDraft ? 'inline-flex' : 'none';
+    if (mCancelCable) mCancelCable.style.display = state.cableDraft ? 'inline-flex' : 'none';
     if (!cableDraftBox) return;
     if (!state.cableDraft) {
       cableDraftBox.innerHTML = 'Chưa vẽ. Chọn công cụ <b>Vẽ dây</b> rồi click 1 thiết bị để bắt đầu.';
@@ -1351,6 +1401,11 @@
       finishCableToHub(hubFound.item, hubFound.pageNum);
     });
     btnCancelCable.addEventListener('click', () => { state.cableDraft=null; drawUI(); renderCableDraftBox(); setStatus('Đã hủy vẽ dây.'); });
+    if (mFinishCable) mFinishCable.addEventListener('click', () => btnFinishCableToHub.click());
+    if (mCancelCable) mCancelCable.addEventListener('click', () => btnCancelCable.click());
+    document.querySelectorAll('[data-mobile-tab]').forEach(b => {
+      b.addEventListener('click', () => setMobileTab(b.dataset.mobileTab));
+    });
 
     // stage events
     stage.on('click tap', handleStageClick);
@@ -1385,11 +1440,11 @@
       }
     });
 
-    window.addEventListener('resize', () => { /* keep zoom */ });
+    window.addEventListener('resize', () => { setupMobileLayout(); });
     setupPan();
   }
 
-  const APP_VERSION = 'v1.0.0';
+  const APP_VERSION = 'v1.1.0';
   // -------------------- PWA update --------------------
   let pendingSW = null;
   function showUpdateBanner(show){ if (updateBanner) updateBanner.style.display = show ? 'flex' : 'none'; }
@@ -1430,6 +1485,7 @@
 
   function init() {
     bindEvents();
+    setupMobileLayout();
     initPWAUpdate();
     setTool('select');
     refreshAll();

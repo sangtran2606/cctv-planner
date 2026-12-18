@@ -24,6 +24,12 @@ Không cần cài Node. Máy cần có Python (đã có).
 
 > Lưu ý: App dùng thư viện CDN (PDF.js, Konva, jsPDF) nên cần có Internet khi mở lần đầu.
 
+### Giao diện
+- **PC (trên 768px):** giữ nguyên bố cục 3 cột như cũ.
+- **Điện thoại (tự động dưới 768px):** bản vẽ gần full màn hình; thanh công cụ ngang phía dưới (vuốt ngang để xem hết); 3 tab **Bản vẽ / Cài đặt / Kết quả**; nút trang/zoom nổi trên bản vẽ; bảng kết quả cuộn ngang.
+- Muốn xem thử giao diện điện thoại trên PC: mở `http://localhost:8000/?mobile=1`.
+- Bản live (dùng cho APK): https://sangtran2606.github.io/cctv-planner/
+
 ## Cách sử dụng
 
 1. **Tải PDF** bản vẽ.

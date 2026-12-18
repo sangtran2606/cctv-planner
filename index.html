@@ -7,6 +7,16 @@
   <link rel="manifest" href="manifest.json" />
   <title>CCTV Planner - Tính dây & đánh dấu bản vẽ</title>
   <link rel="stylesheet" href="styles.css" />
+  <link id="mobileCss" rel="stylesheet" href="mobile.css" media="(max-width: 768px)" />
+  <script>
+    // Add ?mobile=1 to preview the phone UI on a PC.
+    if (new URLSearchParams(location.search).get('mobile') === '1') {
+      document.documentElement.classList.add('force-mobile');
+      document.addEventListener('DOMContentLoaded', function () {
+        var l = document.getElementById('mobileCss'); if (l) l.media = 'all';
+      });
+    }
+  </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/konva@9.3.20/konva.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -56,13 +66,13 @@
       </div>
       <div class="hint" id="toolHint">Chọn đối tượng để kéo/đổi tên. Dùng phím Delete để xóa.</div>
 
-      <h2>Trang PDF</h2>
-      <div class="row">
+      <h2 id="pageSectionTitle">Trang PDF</h2>
+      <div class="row" id="pageNavRow">
         <button id="prevPage" class="btn small">◀</button>
         <span id="pageInfo" class="muted">Chưa có PDF</span>
         <button id="nextPage" class="btn small">▶</button>
       </div>
-      <div class="row">
+      <div class="row" id="zoomRow">
         <label>Zoom</label>
         <button id="zoomOut" class="btn small">-</button>
         <span id="zoomInfo" class="muted">100%</span>
@@ -143,7 +153,7 @@
       </div>
 
       <h3>Chi tiết tuyến dây</h3>
-      <div class="table-wrap">
+      <div class="table-wrap wide-table">
         <table class="data-table">
           <thead>
             <tr>
@@ -186,6 +196,18 @@
       <p class="muted small note">* Công thức: Tổng = (Dài theo bản vẽ + đi đứng) × (1 + % dự phòng) + phụ trội/đầu nối. Nếu thiếu tỉ lệ, app sẽ yêu cầu nhập bổ sung trước khi tính.</p>
     </aside>
   </div>
+
+  <!-- Mobile-only controls (PC layout is unchanged) -->
+  <div id="mobileCanvasControls" class="mobile-canvas-controls">
+    <button id="mFinishCable" class="btn small primary" style="display:none;">✓ Hub</button>
+    <button id="mCancelCable" class="btn small" style="display:none;">✕ Hủy</button>
+  </div>
+  <div id="mobileToolbar" class="mobile-toolbar"></div>
+  <nav id="mobileTabs" class="mobile-tabs">
+    <button type="button" data-mobile-tab="canvas" class="active">🗺️<br>Bản vẽ</button>
+    <button type="button" data-mobile-tab="settings">⚙️<br>Cài đặt</button>
+    <button type="button" data-mobile-tab="results">📊<br>Kết quả</button>
+  </nav>
 
   <div id="modal" class="modal" style="display:none;">
     <div class="modal-card">
