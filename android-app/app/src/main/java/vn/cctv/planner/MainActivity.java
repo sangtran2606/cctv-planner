@@ -8,7 +8,6 @@ import android.os.Bundle;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.KeyEvent;
-import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -16,11 +15,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
-
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 
 import java.io.OutputStream;
 
@@ -34,31 +28,19 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
-    private WindowInsetsControllerCompat insetsController;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         webView = new WebView(this);
+        // HyperOS (Redmi Note 13, 3-button nav) ignores immersive flags. Keep the
+        // system nav bar but fit the WebView above it, so the app UI is never
+        // covered by Home/Back/Recents.
+        webView.setFitsSystemWindows(true);
         setContentView(webView);
+        webView.setPadding(0, 0, 0, 0);
 
-        // Immersive full screen: home/back are hidden until the user swipes up
-        // from the screen edge. The bars show transiently, then hide again.
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        insetsController = new WindowInsetsControllerCompat(getWindow(), webView);
-        hideSystemBars();
-        ViewCompat.setOnApplyWindowInsetsListener(webView, (v, insets) -> {
-            int top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
-            int bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
-            v.setPadding(0, top, 0, bottom);
-            return insets;
-        });
-        getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(flags -> {
-            if ((flags & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0) {
-                getWindow().getDecorView().postDelayed(this::hideSystemBars, 350);
-            }
-        });
         // Stop Android's own long-press context menu; the app uses press-and-hold
         // for placing/selecting points in the Konva canvas.
         webView.setLongClickable(false);
@@ -99,7 +81,6 @@ public class MainActivity extends Activity {
 
         webView.addJavascriptInterface(new WebAppInterface(), "Android");
         webView.loadUrl(APP_URL);
-        webView.postDelayed(this::hideSystemBars, 1500);
     }
 
     @Override
@@ -121,37 +102,6 @@ public class MainActivity extends Activity {
         filePathCallback = null;
     }
 
-    private void hideSystemBars() {
-        // Modern API (Android 10+ gesture navigation).
-        if (insetsController != null) {
-            insetsController.hide(WindowInsetsCompat.Type.systemBars());
-            insetsController.setSystemBarsBehavior(
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        }
-        // Legacy fallback: some OEM skins ignore the compat call. Setting both
-        // keeps the nav bar hidden there too; swipe-up still reveals it briefly.
-        View decor = getWindow().getDecorView();
-        decor.setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        hideSystemBars();
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) hideSystemBars();
-    }
-
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK && webView.canGoBack()) {
@@ -164,7 +114,7 @@ public class MainActivity extends Activity {
     /** Called from app.js downloadBlob() to save exported PDF/PNG/JSON. */
     private class WebAppInterface {
         @JavascriptInterface
-        public String getApkVersion() { return "1.2"; }
+        public String getApkVersion() { return "1.3"; }
 
         @JavascriptInterface
         public void saveBase64File(String filename, String mime, String base64Data) {

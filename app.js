@@ -1730,7 +1730,7 @@
     setupHoldGestures();
   }
 
-  const APP_VERSION = 'v1.4.1';
+  const APP_VERSION = 'v1.4.2';
   // -------------------- PWA update --------------------
   let pendingSW = null;
   function showUpdateBanner(show){ if (updateBanner) updateBanner.style.display = show ? 'flex' : 'none'; }
@@ -1778,10 +1778,10 @@
     const v = document.getElementById('appVersion'); if (v) v.textContent = APP_VERSION;
     if (apkVersionEl) {
       if (window.Android && typeof window.Android.getApkVersion === 'function') {
-        apkVersionEl.textContent = 'APK ' + window.Android.getApkVersion() + ' • đã ẩn nút Home/Back';
+        apkVersionEl.textContent = 'APK ' + window.Android.getApkVersion() + ' • app nằm trên nút Home/Back';
         apkVersionEl.classList.remove('old');
       } else if (window.Android) {
-        apkVersionEl.textContent = 'APK cũ: hãy cài đè bản mới để ẩn nút Home/Back';
+        apkVersionEl.textContent = 'APK cũ: hãy cài đè bản mới để app không bị nút Home/Back che';
         apkVersionEl.classList.add('old');
       }
     }

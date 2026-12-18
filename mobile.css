@@ -29,7 +29,11 @@
 }
 .mobile-only-version.old { color: #b45309; }
 
-:root { --mobile-top: 96px; --mobile-bottom: 126px; }
+:root {
+  --mobile-top: 96px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --mobile-bottom: calc(126px + var(--safe-bottom));
+}
 html, body { height: 100%; overflow: hidden; }
 body { min-height: 0; }
 
@@ -89,7 +93,7 @@ body, #stageMount, .canvas-container {
 
 .mobile-toolbar {
   display: flex; gap: 6px; position: fixed; z-index: 40;
-  left: 0; right: 0; bottom: 62px; overflow-x: auto;
+  left: 0; right: 0; bottom: calc(62px + var(--safe-bottom)); overflow-x: auto;
   padding: 7px 8px; background: #fff; border-top: 1px solid var(--line);
   scrollbar-width: none;
 }
@@ -103,7 +107,8 @@ body, #stageMount, .canvas-container {
 .mobile-toolbar .tool-btn.active { box-shadow: inset 0 0 0 2px #6aa0ff; }
 
 .mobile-tabs {
-  display: flex; position: fixed; z-index: 45; left: 0; right: 0; bottom: 0;
+  display: flex; position: fixed; z-index: 45; left: 0; right: 0;
+  bottom: var(--safe-bottom);
   height: 62px; background: #fff; border-top: 1px solid var(--line);
 }
 .mobile-tabs button {
