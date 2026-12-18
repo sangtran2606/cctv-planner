@@ -1,5 +1,13 @@
 ﻿# CCTV Planner - đóng gói APK (Cách A: update không cần cài lại)
 
+## Đã làm xong (APK có sẵn)
+- Web app đã host tại: **https://sangtran2606.github.io/cctv-planner/**
+- APK build tự động bằng GitHub Actions (`.github/workflows/build-android.yml`), file ở máy: `apk/app-debug.apk`
+- Tải APK trên điện thoại: **https://github.com/sangtran2606/cctv-planner/releases/latest**
+- Cài APK: bật "Cài đặt ứng dụng từ nguồn không xác định" → mở file APK → Cài đặt.
+- Khi cần build lại APK: đẩy code lên `main` hoặc vào repo → Actions → "Build Android APK" → Run workflow → tải artifact `cctv-planner-apk`.
+- Khi cần cập nhật nội dung app: chỉ đẩy file web (`index.html`, `app.js`, `styles.css`, `sw.js`, manifest, icon) lên `main`; tăng `APP_VERSION`/`CACHE_NAME`; mở app → "Kiểm tra cập nhật" → "Cập nhật ngay". **Không cài lại APK.**
+
 Mục tiêu: **cài APK 1 lần**. Sau này sửa app thì **chỉ cập nhật file web trên host** (hoặc bấm "Cập nhật ngay" trong app), **không gỡ/cài lại APK**.
 
 ## Kiến trúc (để update không cần cài lại APK)
