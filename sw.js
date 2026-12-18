@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'cctv-planner-v5';
+﻿const CACHE_NAME = 'cctv-planner-v6';
 const LOCAL_ASSETS = [
   './',
   './index.html',

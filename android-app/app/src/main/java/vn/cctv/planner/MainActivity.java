@@ -16,6 +16,11 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+
 import java.io.OutputStream;
 
 /**
@@ -28,6 +33,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
+    private WindowInsetsControllerCompat insetsController;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,6 +42,22 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         setContentView(webView);
 
+        // Immersive full screen: home/back are hidden until the user swipes up
+        // from the screen edge. The bars show transiently, then hide again.
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        insetsController = new WindowInsetsControllerCompat(getWindow(), webView);
+        hideSystemBars();
+        ViewCompat.setOnApplyWindowInsetsListener(webView, (v, insets) -> {
+            int top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+            int bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            v.setPadding(0, top, 0, bottom);
+            return insets;
+        });
+        // Stop Android's own long-press context menu; the app uses press-and-hold
+        // for placing/selecting points in the Konva canvas.
+        webView.setLongClickable(false);
+        webView.setOnLongClickListener(v -> true);
+
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -43,7 +65,9 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(true);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
-        settings.setBuiltInZoomControls(true);
+        // PDF zoom is handled by our own pinch/double-tap gestures on the canvas.
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
@@ -88,6 +112,19 @@ public class MainActivity extends Activity {
         }
         filePathCallback.onReceiveValue(results);
         filePathCallback = null;
+    }
+
+    private void hideSystemBars() {
+        if (insetsController == null) return;
+        insetsController.hide(WindowInsetsCompat.Type.systemBars());
+        insetsController.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
     }
 
     @Override

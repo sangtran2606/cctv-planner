@@ -29,7 +29,9 @@ Không cần cài Node. Máy cần có Python (đã có).
 - **Điện thoại (tự động dưới 768px):** bản vẽ gần full màn hình; thanh công cụ ngang phía dưới (vuốt ngang để xem hết); 3 tab **Bản vẽ / Cài đặt / Kết quả**; nút trang/zoom nổi trên bản vẽ; bảng kết quả cuộn ngang.
 - Muốn xem thử giao diện điện thoại trên PC: mở `http://localhost:8000/?mobile=1`.
 - **Thao tác cảm ứng trên bản vẽ:** kéo 1 ngón để di chuyển bản vẽ, chụp 2 ngón để phóng to/thu nhỏ, chạm đúp để zoom nhanh.
-- **Đặt tỉ lệ trên điện thoại:** phóng to chỗ ghi kích thước → chạm 2 đầu kích thước → kéo 2 mũi tên xanh cho khớp → bấm **✓ Nhập số mét**. (Không cần chạm quá chính xác ngay từ đầu.)
+- **Mọi thao tác chọn/đặt trên điện thoại dùng nhấn giữ 1s** (hiện vòng tròn tiến trình): giữ 1s để lấy điểm tỉ lệ, giữ 1s để đặt camera/WiFi/thiết bị/trung tâm, giữ 1s để chọn đối tượng, giữ 1s cho từng điểm gãy khi vẽ dây. Chạm nhanh chỉ dùng để zoom/pan/bấm nút, không làm thay đổi bản vẽ.
+- **Đặt tỉ lệ trên điện thoại:** phóng to chỗ ghi kích thước → giữ 1s ở đầu thứ 1 → giữ 1s ở đầu thứ 2 → kéo 2 mũi tên xanh cho khớp → bấm **✓ Nhập số mét**. (Không cần chạm quá chính xác ngay từ đầu.)
+- APK dùng chế độ toàn màn hình immersive: nút Home/Back ẩn, vuốt lên từ cạnh màn hình để hiện tạm.
 - Bản live (dùng cho APK): https://sangtran2606.github.io/cctv-planner/
 
 ## Cách sử dụng

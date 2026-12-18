@@ -152,4 +152,4 @@ p { margin: 4px 0; }
 @media (max-width:560px){.update-banner{flex-direction:column;align-items:flex-start;}}
 
 /* Mobile UI lives in mobile.css (loaded only on small screens). */
-.mobile-canvas-controls, .mobile-toolbar, .mobile-tabs { display: none; }
+.mobile-canvas-controls, .mobile-toolbar, .mobile-tabs, .hold-indicator { display: none; }

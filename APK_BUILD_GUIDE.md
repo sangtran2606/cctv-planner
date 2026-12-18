@@ -6,7 +6,8 @@
 - Tải APK trên điện thoại: **https://github.com/sangtran2606/cctv-planner/releases/latest**
 - Cài APK: bật "Cài đặt ứng dụng từ nguồn không xác định" → mở file APK → Cài đặt.
 - Khi cần build lại APK: đẩy code lên `main` hoặc vào repo → Actions → "Build Android APK" → Run workflow → tải artifact `cctv-planner-apk`.
-- Khi cần cập nhật nội dung app: chỉ đẩy file web (`index.html`, `app.js`, `styles.css`, `sw.js`, manifest, icon) lên `main`; tăng `APP_VERSION`/`CACHE_NAME`; mở app → "Kiểm tra cập nhật" → "Cập nhật ngay". **Không cài lại APK.**
+- Khi cần cập nhật nội dung app: chỉ đẩy file web (`index.html`, `app.js`, `styles.css`, `mobile.css`, `sw.js`, manifest, icon) lên `main`; tăng `APP_VERSION`/`CACHE_NAME`; mở app → "Kiểm tra cập nhật" → "Cập nhật ngay". **Không cài lại APK.**
+- **Lần này có đổi vỏ native (ẩn nút Home/Back, chặn zoom của WebView)** nên cần **cài đè APK mới 1 lần** từ link release ở trên. Sau đó lại chỉ cần "Cập nhật ngay" như cũ.
 
 Mục tiêu: **cài APK 1 lần**. Sau này sửa app thì **chỉ cập nhật file web trên host** (hoặc bấm "Cập nhật ngay" trong app), **không gỡ/cài lại APK**.
 

@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#2563eb" />
   <link rel="manifest" href="manifest.json" />
   <title>CCTV Planner - Tính dây & đánh dấu bản vẽ</title>
@@ -202,8 +202,9 @@
     <button id="mConfirmScale" class="btn small success" style="display:none;">✓ Nhập số mét</button>
     <button id="mFinishCable" class="btn small primary" style="display:none;">✓ Hub</button>
     <button id="mCancelCable" class="btn small" style="display:none;">✕ Hủy</button>
-    <span class="mobile-gesture-hint">Chạm đúp hoặc chụp 2 ngón để phóng to</span>
+    <span class="mobile-gesture-hint">Giữ 1s để chọn/đặt • Chụp 2 ngón zoom • Kéo 1 ngón di chuyển</span>
   </div>
+  <div id="holdIndicator" class="hold-indicator" aria-hidden="true"><span class="hold-indicator-fill">✓</span></div>
   <div id="mobileToolbar" class="mobile-toolbar"></div>
   <nav id="mobileTabs" class="mobile-tabs">
     <button type="button" data-mobile-tab="canvas" class="active">🗺️<br>Bản vẽ</button>

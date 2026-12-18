@@ -96,17 +96,24 @@
   const mFinishCable = $('mFinishCable');
   const mCancelCable = $('mCancelCable');
   const mConfirmScale = $('mConfirmScale');
+  const holdIndicator = $('holdIndicator');
+
+  // On phones every canvas action needs an intentional press-and-hold. Short
+  // taps stay free for zoom/pan/tool buttons and never place anything.
+  const HOLD_MS = 1000;
+  const HOLD_MOVE_TOL = 12;
 
   const toolHints = {
-    select: 'Chọn để kéo vị trí. Click đối tượng để sửa tên/xóa. Bấm Delete hoặc nút \"Xóa đối tượng\" để xóa.',
-    pan: 'Kéo để di chuyển bản vẽ (hoặc cuộn chuột/trackpad).',
-    scale: 'Chạm 2 đầu kích thước đã ghi trên bản vẽ (ví dụ 5m). Trên điện thoại: chụp 2 ngón để phóng to, kéo 2 mũi tên xanh để chỉnh cho khớp, rồi bấm "✓ Nhập số mét".',
-    camera: 'Click lên bản vẽ để đặt camera. (Đặt xong có thể chọn lại để kéo/xóa.)',
-    wifi: 'Click lên bản vẽ để đặt WiFi/AP. (Đặt xong có thể chọn lại để kéo/xóa.)',
-    device: 'Click lên bản vẽ để đặt thiết bị khác (loa, cảm biến...). (Đặt xong có thể chọn lại để kéo/xóa.)',
-    hub: 'Click lên bản vẽ để đặt trung tâm (NVR/tủ rack/switch). Trung tâm có thể đặt ở 1 tầng bất kỳ.',
-    cable: 'Click 1 THIẾT BỊ để bắt đầu → click để thêm điểm gãy → click HUB để hoàn tất. Nếu hub ở tầng khác: vẽ đến điểm đi cáp lên/xuống rồi bấm \"Kết thúc vào hub đang chọn\" (hoặc chuyển trang rồi bấm nút đó). Esc để hủy.'
+    select: 'PC: click đối tượng để sửa/xóa. ĐT: giữ 1s vào đối tượng để chọn; kéo để di chuyển.',
+    pan: 'Kéo 1 ngón (hoặc chuột) để di chuyển bản vẽ. Chụp 2 ngón / chạm đúp để zoom.',
+    scale: 'PC: click 2 đầu kích thước. ĐT: giữ 1s ở đầu thứ 1, giữ 1s ở đầu thứ 2 → kéo 2 mũi tên xanh cho khớp → bấm "✓ Nhập số mét".',
+    camera: 'PC: click để đặt camera. ĐT: giữ 1s để đặt camera.',
+    wifi: 'PC: click để đặt WiFi/AP. ĐT: giữ 1s để đặt WiFi/AP.',
+    device: 'PC: click để đặt thiết bị khác. ĐT: giữ 1s để đặt thiết bị khác.',
+    hub: 'PC: click để đặt trung tâm. ĐT: giữ 1s để đặt trung tâm.',
+    cable: 'PC: click thiết bị → click điểm gãy → click hub. ĐT: giữ 1s thiết bị → giữ 1s từng điểm gãy → giữ 1s hub (hoặc bấm ✓ Hub).'
   };
+  function actionWord() { return isMobileLayout() ? 'Giữ 1s' : 'Click'; }
 
   // -------------------- Konva setup --------------------
   const stage = new Konva.Stage({
@@ -316,6 +323,7 @@
       const rot = Number(item.rotation) || 0;
       const g = new Konva.Group({
         x: item.x, y: item.y, draggable: state.tool === 'select',
+        dragDistance: HOLD_MOVE_TOL,
         id: `${kind}:${item.id}`
       });
 
@@ -360,13 +368,17 @@
       const name = new Konva.Text({ text: item.name || '', fontSize: 10, fill: '#1f2a3a', x: -45, y: 18, width: 90, align: 'center', listening: false });
       g.add(name);
 
-      g.on('click tap', (e) => {
-        e.cancelBubble = true;
-        if (state.tool === 'cable') { handleCableClickOnMarker(kind, item); return; }
-        state.selected = { type: kind, id: item.id, pageNum: state.pageNum };
-        renderSelectionProps();
-        drawMarkers(); drawRoutes();
-      });
+      // Phones use the shared press-and-hold handler instead of Konva tap/click,
+      // so a quick tap stays free for zoom/pan and never selects by accident.
+      if (!isMobileLayout()) {
+        g.on('click', (e) => {
+          e.cancelBubble = true;
+          if (state.tool === 'cable') { handleCableClickOnMarker(kind, item); return; }
+          state.selected = { type: kind, id: item.id, pageNum: state.pageNum };
+          renderSelectionProps();
+          drawMarkers(); drawRoutes();
+        });
+      }
       g.on('dragend', (e) => {
         item.x = e.target.x();
         item.y = e.target.y();
@@ -409,6 +421,7 @@
       const color = routeColor(dtype);
       const flat = route.points.flat();
       const line = new Konva.Line({
+        id: 'route:' + route.id,
         points: flat,
         stroke: isSel ? '#dc2626' : color,
         strokeWidth: isSel ? 3 : 2.5,
@@ -417,12 +430,14 @@
         hitStrokeWidth: 14,
         dash: dtype === 'wifi' ? [10,5] : undefined,
       });
-      line.on('click tap', (e) => {
-        e.cancelBubble = true;
-        if (state.tool === 'cable') return;
-        state.selected = { type: 'route', id: route.id, pageNum: state.pageNum };
-        renderSelectionProps(); drawRoutes(); drawMarkers();
-      });
+      if (!isMobileLayout()) {
+        line.on('click', (e) => {
+          e.cancelBubble = true;
+          if (state.tool === 'cable') return;
+          state.selected = { type: 'route', id: route.id, pageNum: state.pageNum };
+          renderSelectionProps(); drawRoutes(); drawMarkers();
+        });
+      }
       line.on('mouseenter', () => { stage.container().style.cursor = 'pointer'; });
       line.on('mouseleave', () => { stage.container().style.cursor = defaultCursor(); });
       routeLayer.add(line);
@@ -917,9 +932,7 @@
   async function handleScaleClick(pos) {
     state.scalePoints.push({x:pos.x, y:pos.y});
     if (state.scalePoints.length < 2) {
-      setStatus(isMobileLayout()
-        ? 'Đã chọn điểm 1. Chạm điểm thứ 2 (có thể chụp 2 ngón để phóng to trước).'
-        : 'Đã chọn điểm 1. Click điểm thứ 2 để đặt tỉ lệ.');
+      setStatus(`Đã chọn điểm 1. ${actionWord().toLowerCase()} vào điểm thứ 2 (có thể chụp 2 ngón để phóng to trước).`);
       drawUI();
       return;
     }
@@ -934,10 +947,10 @@
   function handleCableClickOnMarker(kind, item) {
     const pd = getPageData();
     if (!state.cableDraft) {
-      if (kind !== 'device') { setStatus('Hãy click chọn một THIẾT BỊ trước, sau đó click đến trung tâm.'); return; }
+      if (kind !== 'device') { setStatus(`Hãy ${actionWord().toLowerCase()} chọn một THIẾT BỊ trước, sau đó ${actionWord().toLowerCase()} đến trung tâm.`); return; }
       // start draft from device center
       state.cableDraft = { deviceId: item.id, devicePage: state.pageNum, points: [[item.x, item.y]] };
-      setStatus(`Đang vẽ dây từ "${item.name}". Click để thêm điểm gãy, click vào TRUNG TÂM để hoàn tất. (Esc để hủy)`);
+      setStatus(`Đang vẽ dây từ "${item.name}". ${actionWord().toLowerCase()} để thêm điểm gãy, ${actionWord().toLowerCase()} vào TRUNG TÂM để hoàn tất. (Esc để hủy)`);
       drawUI(); renderCableDraftBox();
       return;
     }
@@ -948,7 +961,7 @@
     }
     // clicking device while drafting: ignore (or could switch) 
     if (kind === 'device') {
-      setStatus('Đang vẽ dây: hãy click các điểm gãy hoặc click vào TRUNG TÂM để kết thúc (hoặc chọn hub tầng khác rồi bấm "Kết thúc vào hub đang chọn").');
+      setStatus(`Đang vẽ dây: hãy ${actionWord().toLowerCase()} các điểm gãy hoặc ${actionWord().toLowerCase()} vào TRUNG TÂM để kết thúc (hoặc chọn hub tầng khác rồi bấm "Kết thúc vào hub đang chọn").`);
     }
   }
 
@@ -990,21 +1003,42 @@
     drawAll(); renderSelectionProps(); renderCableDraftBox();
   }
 
-  function handleStageClick(e) {
-    if (state.touchMoved) return; // ignore tap that was actually a pan/pinch
-    // A real touch also produces a synthetic mouse click; ignore it to avoid
-    // adding two scale points (or two devices) for a single tap.
-    if (e && e.evt && e.evt.sourceCapabilities && e.evt.sourceCapabilities.firesTouchEvents) return;
-    if (state.suppressClick) { state.suppressClick = false; return; }
-    if (!state.pdfDoc) { setStatus('Hãy tải PDF trước.'); return; }
-    const pos = getPointerPos();
-    if (!pos) return;
-    // On phones Konva can emit both `tap` and a synthetic `click` for one touch.
-    // Ignore the duplicate so a single tap never creates two points/devices.
-    const now = Date.now();
-    const last = state.lastStageClick;
-    if (last && now - last.t < 350 && Math.hypot(pos.x - last.x, pos.y - last.y) < 15) return;
-    state.lastStageClick = { t: now, x: pos.x, y: pos.y };
+  function konvaNodeAt(clientX, clientY) {
+    if (!state.pdfDoc) return null;
+    const r = stage.container().getBoundingClientRect();
+    try { return stage.getIntersection({ x: clientX - r.left, y: clientY - r.top }); }
+    catch (e) { return null; }
+  }
+
+  function ancestorWithId(node, prefix) {
+    let n = node;
+    while (n) {
+      const id = typeof n.id === 'function' ? n.id() : '';
+      if (id && id.startsWith(prefix)) return { node: n, id };
+      n = n.getParent();
+    }
+    return null;
+  }
+
+  // One place for every canvas action, shared by PC click and phone long-press.
+  function applyCanvasAction(pos, target) {
+    const marker = ancestorWithId(target, 'device:') || ancestorWithId(target, 'hub:');
+    if (marker) {
+      const kind = marker.id.split(':')[0];
+      const id = marker.id.slice(kind.length + 1);
+      const found = kind === 'hub' ? findHub(id) : findDevice(id);
+      if (!found) return;
+      if (state.tool === 'cable') { handleCableClickOnMarker(kind, found.item); return; }
+      state.selected = { type: kind, id, pageNum: state.pageNum };
+      renderSelectionProps(); drawMarkers(); drawRoutes();
+      return;
+    }
+    const route = ancestorWithId(target, 'route:');
+    if (route && state.tool !== 'cable') {
+      state.selected = { type: 'route', id: route.id.slice(6), pageNum: state.pageNum };
+      renderSelectionProps(); drawRoutes(); drawMarkers();
+      return;
+    }
 
     switch (state.tool) {
       case 'scale':
@@ -1023,33 +1057,114 @@
         addHubAt(pos);
         break;
       case 'cable':
-        // click on empty space while drafting -> add waypoint
         if (state.cableDraft) {
-          const target = e.target;
-          if (target === stage || target === pdfImageNode || target.getLayer() === pdfLayer || target.getLayer() === uiLayer) {
-            // only add points for draft started on this page
-            if ((state.cableDraft.devicePage||state.pageNum) !== state.pageNum) {
-              setStatus('Bạn đang ở trang khác với trang bắt đầu vẽ dây. Quay lại đúng trang thiết bị hoặc bấm "Hủy vẽ".');
-              return;
-            }
-            state.cableDraft.points.push([pos.x, pos.y]);
-            drawUI(); renderCableDraftBox();
-            setStatus('Đã thêm điểm gãy. Click tiếp hoặc click vào TRUNG TÂM để hoàn tất.');
+          if ((state.cableDraft.devicePage || state.pageNum) !== state.pageNum) {
+            setStatus('Bạn đang ở trang khác với trang bắt đầu vẽ dây. Quay lại đúng trang thiết bị hoặc bấm "Hủy vẽ".');
+            return;
           }
+          state.cableDraft.points.push([pos.x, pos.y]);
+          drawUI(); renderCableDraftBox();
+          setStatus(`Đã thêm điểm gãy. ${actionWord().toLowerCase()} tiếp hoặc ${actionWord().toLowerCase()} vào TRUNG TÂM để hoàn tất.`);
         } else {
-          setStatus('Chọn một THIẾT BỊ để bắt đầu vẽ dây.');
+          setStatus(`Chọn một THIẾT BỊ để bắt đầu vẽ dây (${actionWord()} vào thiết bị).`);
         }
         break;
       case 'select':
-        // click empty -> deselect
-        {
-          const target = e.target;
-          if (target === stage || target === pdfImageNode) { clearSelection(); drawMarkers(); drawRoutes(); }
-        }
+        clearSelection(); drawMarkers(); drawRoutes();
         break;
       case 'pan':
         break;
     }
+  }
+
+  function handleStageClick(e) {
+    if (state.touchMoved) return; // ignore tap that was actually a pan/pinch
+    if (e && e.evt && e.evt.sourceCapabilities && e.evt.sourceCapabilities.firesTouchEvents) return;
+    if (state.suppressClick) { state.suppressClick = false; return; }
+    if (!state.pdfDoc) { setStatus('Hãy tải PDF trước.'); return; }
+    const pos = getPointerPos();
+    if (!pos) return;
+    const now = Date.now();
+    const last = state.lastStageClick;
+    if (last && now - last.t < 350 && Math.hypot(pos.x - last.x, pos.y - last.y) < 15) return;
+    state.lastStageClick = { t: now, x: pos.x, y: pos.y };
+    applyCanvasAction(pos, e.target);
+  }
+
+  // -------------------- Press-and-hold actions (phone) --------------------
+  let activeHold = null;
+  let holdDoneTimer = null;
+
+  function holdIndicatorReset() {
+    if (!holdIndicator) return;
+    holdIndicator.classList.remove('active', 'done');
+    holdIndicator.style.setProperty('--p', '0');
+  }
+  function holdIndicatorStart(clientX, clientY) {
+    if (!holdIndicator) return;
+    if (holdDoneTimer) { clearTimeout(holdDoneTimer); holdDoneTimer = null; }
+    holdIndicator.style.left = clientX + 'px';
+    holdIndicator.style.top = clientY + 'px';
+    holdIndicatorReset();
+    holdIndicator.classList.add('active');
+  }
+  function holdIndicatorTick() {
+    if (!activeHold || !holdIndicator) return;
+    const p = Math.min(1, (Date.now() - activeHold.t0) / HOLD_MS);
+    holdIndicator.style.setProperty('--p', p.toFixed(3));
+    if (p < 1) activeHold.raf = requestAnimationFrame(holdIndicatorTick);
+  }
+  function cancelHold() {
+    if (!activeHold) return;
+    clearTimeout(activeHold.timer);
+    if (activeHold.raf) cancelAnimationFrame(activeHold.raf);
+    activeHold = null;
+    holdIndicatorReset();
+  }
+  function completeHold() {
+    const h = activeHold;
+    activeHold = null;
+    if (!h) return;
+    if (h.raf) cancelAnimationFrame(h.raf);
+    applyCanvasAction(h.pos, konvaNodeAt(h.x, h.y));
+    if (holdIndicator) {
+      holdIndicator.classList.add('done');
+      holdIndicator.style.setProperty('--p', '1');
+      holdDoneTimer = setTimeout(holdIndicatorReset, 180);
+    }
+  }
+  function startHold(ev) {
+    if (!isMobileLayout() || !state.pdfDoc) return;
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    if (ev.pointerType === 'touch' && !ev.isPrimary) { cancelHold(); return; }
+    if (nearScaleHandle(ev.clientX, ev.clientY)) return; // let the blue handles be dragged
+    const r = stage.container().getBoundingClientRect();
+    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return;
+
+    cancelHold();
+    const pos = pagePointAtClient(ev.clientX, ev.clientY);
+    if (!pos) return;
+    activeHold = {
+      id: ev.pointerId, x: ev.clientX, y: ev.clientY, pos,
+      t0: Date.now(), timer: null, raf: null
+    };
+    holdIndicatorStart(ev.clientX, ev.clientY);
+    activeHold.raf = requestAnimationFrame(holdIndicatorTick);
+    activeHold.timer = setTimeout(completeHold, HOLD_MS);
+  }
+  function setupHoldGestures() {
+    canvasContainer.addEventListener('pointerdown', startHold, true);
+    canvasContainer.addEventListener('pointermove', (ev) => {
+      if (!activeHold || ev.pointerId !== activeHold.id) return;
+      if (Math.hypot(ev.clientX - activeHold.x, ev.clientY - activeHold.y) > HOLD_MOVE_TOL) cancelHold();
+    }, true);
+    const release = (ev) => {
+      if (activeHold && ev.pointerId === activeHold.id) cancelHold();
+    };
+    canvasContainer.addEventListener('pointerup', release, true);
+    canvasContainer.addEventListener('pointercancel', release, true);
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
   }
 
   // Touch gestures: 1 finger pans, 2 fingers pinch-zoom, double-tap zooms.
@@ -1463,7 +1578,7 @@
     if (mCancelCable) mCancelCable.style.display = state.cableDraft ? 'inline-flex' : 'none';
     if (!cableDraftBox) return;
     if (!state.cableDraft) {
-      cableDraftBox.innerHTML = 'Chưa vẽ. Chọn công cụ <b>Vẽ dây</b> rồi click 1 thiết bị để bắt đầu.';
+      cableDraftBox.innerHTML = `Chưa vẽ. Chọn công cụ <b>Vẽ dây</b> rồi ${actionWord().toLowerCase()} vào 1 thiết bị để bắt đầu.`;
       btnFinishCableToHub.style.display = 'none';
       btnCancelCable.style.display = 'none';
       return;
@@ -1574,7 +1689,9 @@
     // stage events
     // On phones Konva emits both a `tap` and a synthetic `click` for one touch;
     // handling only `tap` there prevents duplicate points. PC keeps `click`.
-    stage.on(isMobileLayout() ? 'tap' : 'click', handleStageClick);
+    // PC keeps normal click. Phones use press-and-hold below, so quick taps
+    // stay free for zoom/pan and toolbar buttons.
+    if (!isMobileLayout()) stage.on('click', handleStageClick);
     stage.on('mousemove', () => {
       const pos = getPointerPos();
       if (pos) cursorPos.textContent = `x: ${pos.x.toFixed(0)}, y: ${pos.y.toFixed(0)} px`;
@@ -1609,9 +1726,10 @@
     window.addEventListener('resize', () => { setupMobileLayout(); });
     setupPan();
     setupTouchGestures();
+    setupHoldGestures();
   }
 
-  const APP_VERSION = 'v1.3.0';
+  const APP_VERSION = 'v1.4.0';
   // -------------------- PWA update --------------------
   let pendingSW = null;
   function showUpdateBanner(show){ if (updateBanner) updateBanner.style.display = show ? 'flex' : 'none'; }
