@@ -1,0 +1,52 @@
+﻿# CCTV Planner (MVP)
+
+App web chạy trên **PC và Android** (mở bằng trình duyệt) để:
+- Tải bản vẽ **PDF**
+- Đánh dấu vị trí **camera / WiFi / thiết bị** và **trung tâm**
+- Vẽ **đường đi dây** từ thiết bị về trung tâm
+- Tính **chiều dài dây** (theo tỉ lệ) + dự phòng
+- Xuất **báo cáo PDF** gồm *bản vẽ đã đánh dấu* + *bảng tính toán*
+
+## Chạy app
+
+Không cần cài Node. Máy cần có Python (đã có).
+
+1. Mở terminal tại thư mục project:
+   ```powershell
+   cd "cctv-planner"
+   python -m http.server 8000
+   ```
+2. Mở trình duyệt:
+   - PC: http://localhost:8000
+3. Trên Android (cùng mạng WiFi với PC):
+   - Tìm IP máy PC (ví dụ `192.168.1.10`)
+   - Mở: `http://192.168.1.10:8000`
+
+> Lưu ý: App dùng thư viện CDN (PDF.js, Konva, jsPDF) nên cần có Internet khi mở lần đầu.
+
+## Cách sử dụng
+
+1. **Tải PDF** bản vẽ.
+2. **Đặt tỉ lệ (bắt buộc để tính toán)**:
+   - Chọn công cụ `Đặt tỉ lệ` → click 2 điểm có khoảng cách đã biết trên bản vẽ → nhập số mét.
+   - Nếu PDF thiếu thông số/tỉ lệ: nhập tay ô `Tỉ lệ (px/m)`.
+3. Đặt **Camera/WiFi/Thiết bị** và đặt **Trung tâm** (NVR/tủ rack).
+4. Chọn công cụ `Vẽ dây`:
+   - Click vào 1 thiết bị (điểm đầu)
+   - Click các điểm gãy để đi dây
+   - Click vào **Trung tâm** để kết thúc tuyến
+5. Ở bảng bên phải: chọn **loại dây**, nhập **chiều cao đi đứng (m)** nếu có. App tự tính tổng.
+6. Bấm **Xuất báo cáo PDF** để tải file gồm bản vẽ đã đánh dấu + bảng tính toán.
+
+## Công thức tính
+- `Dài theo bản vẽ (m) = chiều dài đường vẽ (px) / tỉ lệ (px/m)`
+- `Tổng (m) = (Dài theo bản vẽ + đi đứng) x (1 + % dự phòng) + phụ trội mỗi đầu nối (m)`
+
+## Lưu/ mở dự án
+- **Lưu dự án**: tải file `.cctvproj.json` (có nhúng dữ liệu PDF) để mở lại sau.
+- **Mở dự án**: chọn file `.json` đã lưu.
+
+## Giới hạn MVP
+- Vẽ đường dây thủ công (polyline), chưa tự dò đường tránh tường.
+- Tỉ lệ đặt theo từng trang PDF (mỗi trang có thể đặt khác nhau).
+- Chưa có quản lý nhiều trung tâm theo sơ đồ mạng phức tạp (nhưng có thể đặt nhiều trung tâm và chọn khi vẽ dây).

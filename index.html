@@ -1,0 +1,210 @@
+﻿<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="manifest.json" />
+  <title>CCTV Planner - Tính dây & đánh dấu bản vẽ</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/konva@9.3.20/konva.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">📐</div>
+      <div>
+        <h1>CCTV Planner</h1>
+        <p class="sub">Đánh dấu thiết bị trên bản vẽ PDF & tính chiều dài dây</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <label class="btn file-btn">
+        <input id="pdfInput" type="file" accept="application/pdf" hidden />
+        Tải PDF
+      </label>
+      <button id="btnSaveProject" class="btn">Lưu dự án</button>
+      <label class="btn file-btn">
+        <input id="projectInput" type="file" accept="application/json" hidden />
+        Mở dự án
+      </label>
+      <button id="btnExportPdf" class="btn primary">Xuất báo cáo PDF</button>
+      <button id="btnExportPng" class="btn">Xuất PNG</button>
+      <button id="btnCheckUpdate" class="btn">Kiểm tra cập nhật</button>
+    </div>
+  </header>
+  <div id="updateBanner" class="update-banner" style="display:none;">
+    <span>Đã có bản cập nhật. Bấm để áp dụng (không cần gỡ app).</span>
+    <button id="btnApplyUpdate" class="btn small primary">Cập nhật ngay</button>
+  </div>
+
+  <div class="workspace">
+    <aside class="panel left">
+      <h2>Công cụ</h2>
+      <div class="tool-grid">
+        <button class="tool-btn active" data-tool="select" title="Chọn/di chuyển">🖱️ Chọn</button>
+        <button class="tool-btn" data-tool="pan" title="Kéo bản vẽ">✋ Kéo</button>
+        <button class="tool-btn" data-tool="scale" title="Đặt tỉ lệ">📏 Đặt tỉ lệ</button>
+        <button class="tool-btn" data-tool="camera" title="Thêm camera">📷 Camera</button>
+        <button class="tool-btn" data-tool="wifi" title="Thêm WiFi">📶 WiFi</button>
+        <button class="tool-btn" data-tool="device" title="Thêm thiết bị khác">🔌 Thiết bị</button>
+        <button class="tool-btn" data-tool="hub" title="Đặt trung tâm">🗄️ Trung tâm</button>
+        <button class="tool-btn" data-tool="cable" title="Vẽ đường dây">〰️ Vẽ dây</button>
+      </div>
+      <div class="hint" id="toolHint">Chọn đối tượng để kéo/đổi tên. Dùng phím Delete để xóa.</div>
+
+      <h2>Trang PDF</h2>
+      <div class="row">
+        <button id="prevPage" class="btn small">◀</button>
+        <span id="pageInfo" class="muted">Chưa có PDF</span>
+        <button id="nextPage" class="btn small">▶</button>
+      </div>
+      <div class="row">
+        <label>Zoom</label>
+        <button id="zoomOut" class="btn small">-</button>
+        <span id="zoomInfo" class="muted">100%</span>
+        <button id="zoomIn" class="btn small">+</button>
+        <button id="zoomFit" class="btn small">Vừa khung</button>
+      </div>
+
+      <h2>Tỉ lệ & thông số (bắt buộc)</h2>
+      <div class="form">
+        <label>Tên dự án</label>
+        <input id="projectName" type="text" placeholder="VD: Nhà anh A" />
+
+        <label>Tên tầng / khu vực (trang hiện tại)</label>
+        <input id="pageName" type="text" placeholder="VD: Tầng 1" />
+
+        <label>Cao độ tầng (số tầng, để tính thông tầng)</label>
+        <input id="floorLevel" type="number" step="1" value="1" />
+        <div class="muted small">Ví dụ: Tầng 1 = 1, Tầng 2 = 2. Dùng để tự cộng chiều dài dây đi thông tầng.</div>
+
+        <label>Chiều cao mỗi tầng (m)</label>
+        <input id="floorHeightM" type="number" min="0" step="0.1" value="3.5" />
+
+        <label>Tỉ lệ (px / mét) - dùng chung cho cả nhà</label>
+        <div class="row">
+          <input id="scalePxPerM" type="number" min="0" step="0.01" placeholder="Chưa đặt" />
+          <span class="muted unit">px/m</span>
+        </div>
+        <div class="muted small"><b>Cách lấy theo kích thước có sẵn trên bản vẽ:</b> bấm công cụ <b>Đặt tỉ lệ</b> → click 2 đầu đoạn kích thước đã ghi trên PDF (ví dụ 5m) → nhập số mét. App tự tính px/m và <b>áp dụng cho tất cả các trang/tầng</b>.</div>
+
+        <label>Dự phòng (%)</label>
+        <input id="slackPercent" type="number" min="0" step="0.1" value="10" />
+        <label>Dự phòng/đấu nối tại trung tâm mỗi tuyến (m)</label>
+        <input id="extraPerDrop" type="number" min="0" step="0.1" value="2" />
+        <label>Cao độ lắp thiết bị mặc định (m)</label>
+        <input id="defaultRise" type="number" min="0" step="0.1" value="3" />
+        <div class="muted small">Áp dụng cho tuyến mới. "Cao độ lắp thiết bị" là đoạn dây đi đứng từ vị trí lắp (vd camera ~3m) xuống đường đi dây. Khi nối sang tầng khác, app tự cộng thêm thông tầng = |chênh tầng| × chiều cao tầng. Phóng to/thu nhỏ bản vẽ không ảnh hưởng tỉ lệ đã đặt.</div>
+      </div>
+
+      <h2>Đang vẽ dây</h2>
+      <div id="cableDraftBox" class="form muted small">Chưa vẽ. Chọn công cụ "Vẽ dây" rồi click thiết bị.</div>
+      <div class="row" style="margin-top:6px;">
+        <button id="btnFinishCableToHub" class="btn small">Kết thúc vào hub đang chọn</button>
+        <button id="btnCancelCable" class="btn small">Hủy vẽ</button>
+      </div>
+
+      <h2>Đối tượng đang chọn</h2>
+      <div id="selectionProps" class="form muted small">Chưa chọn đối tượng. (Mẹo: chọn "Chọn" rồi kéo để di chuyển, hoặc bấm Xóa)</div>
+      <div class="row" style="margin-top:8px;">
+        <button id="btnDeleteSelected" class="btn small danger-btn">Xóa đối tượng</button>
+        <button id="btnDuplicateSelected" class="btn small">Nhân bản</button>
+      </div>
+    </aside>
+
+    <main class="canvas-wrap">
+      <div id="canvasContainer" class="canvas-container">
+        <div id="stageMount"></div>
+        <div id="emptyState" class="empty-state">
+          <div>
+            <div class="empty-icon">📄</div>
+            <p><strong>Tải lên file PDF bản vẽ</strong> để bắt đầu.</p>
+            <p class="muted">Hỗ trợ kéo thả vị trí, vẽ đường dây và xuất báo cáo tính toán kèm bản vẽ.</p>
+          </div>
+        </div>
+      </div>
+      <div class="statusbar">
+        <span id="statusText">Sẵn sàng.</span>
+        <span id="cursorPos" class="muted"></span>
+      </div>
+    </main>
+
+    <aside class="panel right">
+      <h2>Tổng hợp tính toán</h2>
+      <div id="calcWarning" class="warning" style="display:none;"></div>
+      <div class="summary-cards">
+        <div class="card"><div class="card-label">Thiết bị</div><div id="sumDevices" class="card-value">0</div></div>
+        <div class="card"><div class="card-label">Số tuyến dây</div><div id="sumRoutes" class="card-value">0</div></div>
+        <div class="card"><div class="card-label">Tổng chiều dài</div><div id="sumLength" class="card-value">0 m</div></div>
+      </div>
+
+      <h3>Chi tiết tuyến dây</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Thiết bị</th>
+              <th>Trang/Tầng</th>
+              <th>Trung tâm</th>
+              <th>Loại dây</th>
+              <th>Ngang (m)</th>
+              <th>Đứng+thông tầng (m)</th>
+              <th>Dự phòng</th>
+              <th>Tổng (m)</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="routesTableBody">
+            <tr><td colspan="8" class="muted center">Chưa có tuyến dây.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Tổng theo loại dây</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Loại dây</th><th>Số tuyến</th><th>Tổng (m)</th></tr></thead>
+          <tbody id="cableSummaryBody">
+            <tr><td colspan="3" class="muted center">-</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Danh sách thiết bị</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Tên</th><th>Loại</th><th>Trang</th></tr></thead>
+          <tbody id="devicesTableBody">
+            <tr><td colspan="3" class="muted center">-</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small note">* Công thức: Tổng = (Dài theo bản vẽ + đi đứng) × (1 + % dự phòng) + phụ trội/đầu nối. Nếu thiếu tỉ lệ, app sẽ yêu cầu nhập bổ sung trước khi tính.</p>
+    </aside>
+  </div>
+
+  <div id="modal" class="modal" style="display:none;">
+    <div class="modal-card">
+      <h3 id="modalTitle">Nhập thông tin</h3>
+      <div id="modalBody"></div>
+      <div class="modal-actions">
+        <button id="modalCancel" class="btn">Hủy</button>
+        <button id="modalOk" class="btn primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
