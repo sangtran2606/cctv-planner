@@ -992,9 +992,19 @@
 
   function handleStageClick(e) {
     if (state.touchMoved) return; // ignore tap that was actually a pan/pinch
+    // A real touch also produces a synthetic mouse click; ignore it to avoid
+    // adding two scale points (or two devices) for a single tap.
+    if (e && e.evt && e.evt.sourceCapabilities && e.evt.sourceCapabilities.firesTouchEvents) return;
+    if (state.suppressClick) { state.suppressClick = false; return; }
     if (!state.pdfDoc) { setStatus('Hãy tải PDF trước.'); return; }
     const pos = getPointerPos();
     if (!pos) return;
+    // On phones Konva can emit both `tap` and a synthetic `click` for one touch.
+    // Ignore the duplicate so a single tap never creates two points/devices.
+    const now = Date.now();
+    const last = state.lastStageClick;
+    if (last && now - last.t < 350 && Math.hypot(pos.x - last.x, pos.y - last.y) < 15) return;
+    state.lastStageClick = { t: now, x: pos.x, y: pos.y };
 
     switch (state.tool) {
       case 'scale':
@@ -1056,6 +1066,8 @@
       if (e.touches.length === 1) {
         const p = pt(e.touches[0]);
         const now = Date.now();
+        state.lastTouchTime = now;
+        // Synthetic mouse events from this touch must not be treated as a new tap.
         if (now - lastTap.t < 320 && dd(p, lastTap) < 28) {
           e.preventDefault();
           state.touchMoved = true;
@@ -1554,13 +1566,15 @@
     btnCancelCable.addEventListener('click', () => { state.cableDraft=null; drawUI(); renderCableDraftBox(); setStatus('Đã hủy vẽ dây.'); });
     if (mFinishCable) mFinishCable.addEventListener('click', () => btnFinishCableToHub.click());
     if (mCancelCable) mCancelCable.addEventListener('click', () => btnCancelCable.click());
-    if (mConfirmScale) mConfirmScale.addEventListener('click', () => { openScaleModal(); });
+    if (mConfirmScale) mConfirmScale.addEventListener('click', (e) => { e.stopPropagation(); openScaleModal(); });
     document.querySelectorAll('[data-mobile-tab]').forEach(b => {
       b.addEventListener('click', () => setMobileTab(b.dataset.mobileTab));
     });
 
     // stage events
-    stage.on('click tap', handleStageClick);
+    // On phones Konva emits both a `tap` and a synthetic `click` for one touch;
+    // handling only `tap` there prevents duplicate points. PC keeps `click`.
+    stage.on(isMobileLayout() ? 'tap' : 'click', handleStageClick);
     stage.on('mousemove', () => {
       const pos = getPointerPos();
       if (pos) cursorPos.textContent = `x: ${pos.x.toFixed(0)}, y: ${pos.y.toFixed(0)} px`;
@@ -1597,7 +1611,7 @@
     setupTouchGestures();
   }
 
-  const APP_VERSION = 'v1.2.0';
+  const APP_VERSION = 'v1.3.0';
   // -------------------- PWA update --------------------
   let pendingSW = null;
   function showUpdateBanner(show){ if (updateBanner) updateBanner.style.display = show ? 'flex' : 'none'; }
