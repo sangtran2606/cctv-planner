@@ -97,6 +97,7 @@
   const mCancelCable = $('mCancelCable');
   const mConfirmScale = $('mConfirmScale');
   const holdIndicator = $('holdIndicator');
+  const apkVersionEl = $('apkVersion');
 
   // On phones every canvas action needs an intentional press-and-hold. Short
   // taps stay free for zoom/pan/tool buttons and never place anything.
@@ -1729,7 +1730,7 @@
     setupHoldGestures();
   }
 
-  const APP_VERSION = 'v1.4.0';
+  const APP_VERSION = 'v1.4.1';
   // -------------------- PWA update --------------------
   let pendingSW = null;
   function showUpdateBanner(show){ if (updateBanner) updateBanner.style.display = show ? 'flex' : 'none'; }
@@ -1775,6 +1776,15 @@
     setTool('select');
     refreshAll();
     const v = document.getElementById('appVersion'); if (v) v.textContent = APP_VERSION;
+    if (apkVersionEl) {
+      if (window.Android && typeof window.Android.getApkVersion === 'function') {
+        apkVersionEl.textContent = 'APK ' + window.Android.getApkVersion() + ' • đã ẩn nút Home/Back';
+        apkVersionEl.classList.remove('old');
+      } else if (window.Android) {
+        apkVersionEl.textContent = 'APK cũ: hãy cài đè bản mới để ẩn nút Home/Back';
+        apkVersionEl.classList.add('old');
+      }
+    }
     setStatus('Sẵn sàng. Hãy tải file PDF bản vẽ để bắt đầu.');
     // expose for debug
     window.__cctvState = state;

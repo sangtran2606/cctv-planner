@@ -23,6 +23,12 @@
 .hold-indicator.done { border-color: #16a34a; background: #dcfce7; }
 .hold-indicator.done .hold-indicator-fill { background: #16a34a; transform: scale(1); }
 
+.mobile-only-version {
+  display: block; margin: -4px 0 8px; font-size: 11px;
+  color: #15803d; font-weight: 600;
+}
+.mobile-only-version.old { color: #b45309; }
+
 :root { --mobile-top: 96px; --mobile-bottom: 126px; }
 html, body { height: 100%; overflow: hidden; }
 body { min-height: 0; }
