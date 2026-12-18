@@ -95,11 +95,12 @@
   const mobileCanvasControls = $('mobileCanvasControls');
   const mFinishCable = $('mFinishCable');
   const mCancelCable = $('mCancelCable');
+  const mConfirmScale = $('mConfirmScale');
 
   const toolHints = {
     select: 'Chọn để kéo vị trí. Click đối tượng để sửa tên/xóa. Bấm Delete hoặc nút \"Xóa đối tượng\" để xóa.',
     pan: 'Kéo để di chuyển bản vẽ (hoặc cuộn chuột/trackpad).',
-    scale: 'Click 2 điểm trên kích thước đã ghi trên bản vẽ (ví dụ 5m) rồi nhập số mét để app tự lấy tỉ lệ.',
+    scale: 'Chạm 2 đầu kích thước đã ghi trên bản vẽ (ví dụ 5m). Trên điện thoại: chụp 2 ngón để phóng to, kéo 2 mũi tên xanh để chỉnh cho khớp, rồi bấm "✓ Nhập số mét".',
     camera: 'Click lên bản vẽ để đặt camera. (Đặt xong có thể chọn lại để kéo/xóa.)',
     wifi: 'Click lên bản vẽ để đặt WiFi/AP. (Đặt xong có thể chọn lại để kéo/xóa.)',
     device: 'Click lên bản vẽ để đặt thiết bị khác (loa, cảm biến...). (Đặt xong có thể chọn lại để kéo/xóa.)',
@@ -248,11 +249,7 @@
 
   function fitToContainer() {
     if (!state.pageViewport) return;
-    const pad = 40;
-    const w = canvasContainer.clientWidth - pad;
-    const h = canvasContainer.clientHeight - pad;
-    const z = Math.max(0.2, Math.min(3, Math.min(w / state.pageViewport.width, h / state.pageViewport.height)));
-    state.zoom = z;
+    state.zoom = calculateFitZoom();
     applyZoom();
   }
   // -------------------- Drawing --------------------
@@ -455,22 +452,97 @@
     routeLayer.batchDraw();
   }
 
+  function isMobileLayout() {
+    return document.documentElement.classList.contains('force-mobile') || window.matchMedia('(max-width: 768px)').matches;
+  }
+  function clampZoom(z) { return Math.max(0.15, Math.min(5, z)); }
+  function calculateFitZoom() {
+    if (!state.pageViewport) return 1;
+    const w = canvasContainer.clientWidth - 40;
+    const h = canvasContainer.clientHeight - 40;
+    return clampZoom(Math.min(w / state.pageViewport.width, h / state.pageViewport.height));
+  }
+  function zoomToPoint(newZoom, clientX, clientY, focalPage) {
+    state.zoom = clampZoom(newZoom);
+    applyZoom();
+    const cRect = canvasContainer.getBoundingClientRect();
+    const cs = getComputedStyle(canvasContainer);
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const padT = parseFloat(cs.paddingTop) || 0;
+    canvasContainer.scrollLeft = cRect.left + padL + focalPage.x * state.zoom - clientX;
+    canvasContainer.scrollTop = cRect.top + padT + focalPage.y * state.zoom - clientY;
+    setStatus('Zoom: ' + Math.round(state.zoom * 100) + '%');
+  }
+  function pagePointAtClient(clientX, clientY) {
+    const r = stage.container().getBoundingClientRect();
+    return { x: (clientX - r.left) / (state.zoom || 1), y: (clientY - r.top) / (state.zoom || 1) };
+  }
+  function updateMobileScaleButton() {
+    if (!mConfirmScale) return;
+    const show = isMobileLayout() && state.tool === 'scale' && state.scalePoints.length === 2;
+    mConfirmScale.style.display = show ? 'inline-flex' : 'none';
+  }
+  function nearScaleHandle(clientX, clientY) {
+    if (state.tool !== 'scale' || !state.scalePoints.length) return false;
+    const p = pagePointAtClient(clientX, clientY);
+    const radius = 22 / (state.zoom || 1);
+    return state.scalePoints.some(h => Math.hypot(h.x - p.x, h.y - p.y) < radius);
+  }
+  function touchHitsDraggable(clientX, clientY) {
+    try {
+      const r = stage.container().getBoundingClientRect();
+      const shape = stage.getIntersection({ x: clientX - r.left, y: clientY - r.top });
+      let n = shape;
+      while (n) {
+        if (typeof n.draggable === 'function' && n.draggable()) return true;
+        n = n.getParent();
+      }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
   function drawUI() {
     uiLayer.destroyChildren();
-    // scale points
+    updateMobileScaleButton();
+    // scale points - on phones the 2 handles are draggable for fine tuning
+    let scaleLine = null;
+    let scaleDistText = null;
+    const mobileScale = isMobileLayout();
+    if (state.scalePoints.length === 2) {
+      scaleLine = new Konva.Line({
+        points: [state.scalePoints[0].x, state.scalePoints[0].y, state.scalePoints[1].x, state.scalePoints[1].y],
+        stroke: '#10b981', strokeWidth: 2, dash: [6,4],
+      });
+      uiLayer.add(scaleLine);
+    }
     if (state.scalePoints.length > 0) {
       state.scalePoints.forEach((p, i) => {
-        uiLayer.add(new Konva.Circle({ x:p.x, y:p.y, radius:5, fill:'#10b981', stroke:'#065f46', strokeWidth:1 }));
-        uiLayer.add(new Konva.Text({ x:p.x+6, y:p.y-6, text: String(i+1), fontSize:12, fill:'#065f46', fontStyle:'bold' }));
+        const c = new Konva.Circle({
+          x: p.x, y: p.y, radius: mobileScale ? 10 : 5,
+          fill: '#10b981', stroke: '#fff', strokeWidth: mobileScale ? 2 : 1,
+          draggable: mobileScale, hitStrokeWidth: 20,
+        });
+        c.on('dragmove', () => {
+          state.scalePoints[i] = { x: c.x(), y: c.y() };
+          const a = state.scalePoints[0], b = state.scalePoints[1];
+          if (scaleLine && a && b) scaleLine.points([a.x, a.y, b.x, b.y]);
+          if (scaleDistText && a && b) scaleDistText.text(`${fmt(dist(a,b),1)} px`);
+          uiLayer.batchDraw();
+        });
+        c.on('dragend', () => {
+          state.scalePoints[i] = { x: c.x(), y: c.y() };
+          drawUI();
+          setStatus('Đã chỉnh điểm. Bấm "✓ Nhập số mét" để lưu tỉ lệ.');
+        });
+        uiLayer.add(c);
+        uiLayer.add(new Konva.Text({ x: p.x + 12, y: p.y - 12, text: String(i+1), fontSize: mobileScale ? 14 : 12, fill: '#065f46', fontStyle: 'bold' }));
       });
       if (state.scalePoints.length === 2) {
-        uiLayer.add(new Konva.Line({ points:[state.scalePoints[0].x,state.scalePoints[0].y,state.scalePoints[1].x,state.scalePoints[1].y], stroke:'#10b981', strokeWidth:2, dash:[6,4] }));
-        const midx = (state.scalePoints[0].x+state.scalePoints[1].x)/2;
-        const midy = (state.scalePoints[0].y+state.scalePoints[1].y)/2;
-        const pxDist = dist(state.scalePoints[0], state.scalePoints[1]);
-        const lab = new Konva.Label({ x: midx+6, y: midy+6 });
+        const a = state.scalePoints[0], b = state.scalePoints[1];
+        const lab = new Konva.Label({ x: (a.x+b.x)/2 + 8, y: (a.y+b.y)/2 + 8 });
         lab.add(new Konva.Tag({ fill:'#ecfdf5', stroke:'#34d399', cornerRadius:3 }));
-        lab.add(new Konva.Text({ text: `${fmt(pxDist,1)} px`, fontSize: 11, padding:3, fill:'#065f46' }));
+        scaleDistText = new Konva.Text({ text: `${fmt(dist(a,b),1)} px`, fontSize: mobileScale ? 13 : 11, padding: mobileScale ? 6 : 3, fill:'#065f46' });
+        lab.add(scaleDistText);
         uiLayer.add(lab);
       }
     }
@@ -757,6 +829,7 @@
     // cancel drafts when switching away
     if (tool !== 'scale') { state.scalePoints = []; drawUI(); }
     if (tool !== 'cable') { state.cableDraft = null; drawUI(); }
+    updateMobileScaleButton();
     setStatus(toolHints[tool] || 'Sẵn sàng.');
   }
 
@@ -811,14 +884,8 @@
     drawAll(); renderSelectionProps();
   }
 
-  async function handleScaleClick(pos) {
-    state.scalePoints.push({x:pos.x, y:pos.y});
-    if (state.scalePoints.length < 2) {
-      setStatus('Đã chọn điểm 1. Click điểm thứ 2 để đặt tỉ lệ.');
-      drawUI();
-      return;
-    }
-    drawUI();
+  async function openScaleModal() {
+    if (state.scalePoints.length < 2) return;
     const p1 = state.scalePoints[0], p2 = state.scalePoints[1];
     const pxDist = dist(p1,p2);
     const res = await showModal('Đặt tỉ lệ', `
@@ -845,6 +912,23 @@
     }
     state.scalePoints = [];
     drawUI();
+  }
+
+  async function handleScaleClick(pos) {
+    state.scalePoints.push({x:pos.x, y:pos.y});
+    if (state.scalePoints.length < 2) {
+      setStatus(isMobileLayout()
+        ? 'Đã chọn điểm 1. Chạm điểm thứ 2 (có thể chụp 2 ngón để phóng to trước).'
+        : 'Đã chọn điểm 1. Click điểm thứ 2 để đặt tỉ lệ.');
+      drawUI();
+      return;
+    }
+    drawUI();
+    if (isMobileLayout()) {
+      setStatus('Đã chọn 2 điểm. Kéo 2 mũi tên xanh cho khớp kích thước, rồi bấm "✓ Nhập số mét".');
+      return;
+    }
+    await openScaleModal();
   }
 
   function handleCableClickOnMarker(kind, item) {
@@ -907,6 +991,7 @@
   }
 
   function handleStageClick(e) {
+    if (state.touchMoved) return; // ignore tap that was actually a pan/pinch
     if (!state.pdfDoc) { setStatus('Hãy tải PDF trước.'); return; }
     const pos = getPointerPos();
     if (!pos) return;
@@ -955,6 +1040,73 @@
       case 'pan':
         break;
     }
+  }
+
+  // Touch gestures: 1 finger pans, 2 fingers pinch-zoom, double-tap zooms.
+  function setupTouchGestures() {
+    let single = null;
+    let pinch = null;
+    let lastTap = { t: 0, x: 0, y: 0 };
+    const pt = t => ({ x: t.clientX, y: t.clientY });
+    const dd = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+
+    canvasContainer.addEventListener('touchstart', (e) => {
+      state.touchMoved = false;
+      if (!state.pdfDoc) return;
+      if (e.touches.length === 1) {
+        const p = pt(e.touches[0]);
+        const now = Date.now();
+        if (now - lastTap.t < 320 && dd(p, lastTap) < 28) {
+          e.preventDefault();
+          state.touchMoved = true;
+          lastTap.t = 0;
+          const target = state.zoom < 0.95 ? state.zoom * 1.8 : calculateFitZoom();
+          zoomToPoint(target, p.x, p.y, pagePointAtClient(p.x, p.y));
+          return;
+        }
+        lastTap = { t: now, x: p.x, y: p.y };
+        const skip = touchHitsDraggable(p.x, p.y) || nearScaleHandle(p.x, p.y);
+        single = { start: p, sl: canvasContainer.scrollLeft, st: canvasContainer.scrollTop, skip };
+      } else if (e.touches.length === 2) {
+        e.preventDefault();
+        single = null;
+        state.touchMoved = true;
+        const a = pt(e.touches[0]), b = pt(e.touches[1]);
+        const mid = { x:(a.x+b.x)/2, y:(a.y+b.y)/2 };
+        pinch = { dist: Math.max(1, dd(a,b)), zoom: state.zoom, focal: pagePointAtClient(mid.x, mid.y) };
+      }
+    }, { passive: false });
+
+    canvasContainer.addEventListener('touchmove', (e) => {
+      if (!state.pdfDoc) return;
+      if (e.touches.length === 2 && pinch) {
+        e.preventDefault();
+        const a = pt(e.touches[0]), b = pt(e.touches[1]);
+        const mid = { x:(a.x+b.x)/2, y:(a.y+b.y)/2 };
+        zoomToPoint(pinch.zoom * dd(a,b) / pinch.dist, mid.x, mid.y, pinch.focal);
+        state.touchMoved = true;
+        return;
+      }
+      if (e.touches.length === 1 && single && !single.skip) {
+        const p = pt(e.touches[0]);
+        const dx = p.x - single.start.x, dy = p.y - single.start.y;
+        if (Math.hypot(dx, dy) > 5) {
+          e.preventDefault();
+          state.touchMoved = true;
+          canvasContainer.scrollLeft = single.sl - dx;
+          canvasContainer.scrollTop = single.st - dy;
+        }
+      }
+    }, { passive: false });
+
+    const endTouch = (e) => {
+      if (e.touches.length < 2) pinch = null;
+      if (e.touches.length === 0) {
+        setTimeout(() => { state.touchMoved = false; }, 80);
+      }
+    };
+    canvasContainer.addEventListener('touchend', endTouch);
+    canvasContainer.addEventListener('touchcancel', endTouch);
   }
 
   // Pan by dragging scroll container when tool=pan
@@ -1273,8 +1425,7 @@
     });
   }
   function setupMobileLayout() {
-    const forceMobile = new URLSearchParams(window.location.search).get('mobile') === '1';
-    const isMobile = forceMobile || window.matchMedia('(max-width: 768px)').matches;
+    const isMobile = isMobileLayout();
     const grid = document.querySelector('.tool-grid');
     if (isMobile) {
       moveForMobile(grid, mobileToolbar);
@@ -1403,6 +1554,7 @@
     btnCancelCable.addEventListener('click', () => { state.cableDraft=null; drawUI(); renderCableDraftBox(); setStatus('Đã hủy vẽ dây.'); });
     if (mFinishCable) mFinishCable.addEventListener('click', () => btnFinishCableToHub.click());
     if (mCancelCable) mCancelCable.addEventListener('click', () => btnCancelCable.click());
+    if (mConfirmScale) mConfirmScale.addEventListener('click', () => { openScaleModal(); });
     document.querySelectorAll('[data-mobile-tab]').forEach(b => {
       b.addEventListener('click', () => setMobileTab(b.dataset.mobileTab));
     });
@@ -1442,9 +1594,10 @@
 
     window.addEventListener('resize', () => { setupMobileLayout(); });
     setupPan();
+    setupTouchGestures();
   }
 
-  const APP_VERSION = 'v1.1.0';
+  const APP_VERSION = 'v1.2.0';
   // -------------------- PWA update --------------------
   let pendingSW = null;
   function showUpdateBanner(show){ if (updateBanner) updateBanner.style.display = show ? 'flex' : 'none'; }
