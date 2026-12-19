@@ -116,7 +116,7 @@
     wifi: 'PC: click để đặt WiFi/AP. ĐT: giữ 1s để đặt WiFi/AP.',
     device: 'PC: click để đặt thiết bị khác. ĐT: giữ 1s để đặt thiết bị khác.',
     hub: 'PC: click để đặt trung tâm. ĐT: giữ 1s để đặt trung tâm.',
-    cable: 'PC: click thiết bị → click điểm gãy → click hub. ĐT: giữ 1s thiết bị → giữ 1s từng điểm gãy → giữ 1s hub (hoặc bấm ✓ Hub).'
+    cable: 'PC: click thiết bị → click điểm gãy → click hub. ĐT: giữ 1s thiết bị → chạm nhanh để thêm điểm gãy → chạm nhanh vào hub (hoặc giữ 1s hub).'
   };
   function actionWord() { return isMobileLayout() ? 'Giữ 1s' : 'Click'; }
 
@@ -326,9 +326,11 @@
       const type = isHub ? 'hub' : item.type;
       const color = deviceColor(type);
       const rot = Number(item.rotation) || 0;
+      const isSelectedMarker = state.selected && state.selected.type === kind && state.selected.id === item.id && (state.selected.pageNum||state.pageNum) === state.pageNum;
       const g = new Konva.Group({
-        x: item.x, y: item.y, draggable: state.tool === 'select',
-        dragDistance: HOLD_MOVE_TOL,
+        x: item.x, y: item.y,
+        draggable: state.tool === 'select' || isSelectedMarker,
+        dragDistance: 4,
         id: `${kind}:${item.id}`
       });
 
@@ -1726,6 +1728,14 @@
     // PC keeps normal click. Phones use press-and-hold below, so quick taps
     // stay free for zoom/pan and toolbar buttons.
     if (!isMobileLayout()) stage.on('click', handleStageClick);
+    // On phones, quick taps on empty space add a cable waypoint while the
+    // cable tool is active; other tools still need the 1s hold.
+    if (isMobileLayout()) {
+      stage.on('tap', (e) => {
+        if (state.tool !== 'cable') return;
+        handleStageClick(e);
+      });
+    }
     stage.on('mousemove', () => {
       const pos = getPointerPos();
       if (pos) cursorPos.textContent = `x: ${pos.x.toFixed(0)}, y: ${pos.y.toFixed(0)} px`;
@@ -1763,7 +1773,7 @@
     setupHoldGestures();
   }
 
-  const APP_VERSION = 'v1.4.3';
+  const APP_VERSION = 'v1.4.4';
   // -------------------- PWA update --------------------
   let pendingSW = null;
   function showUpdateBanner(show){ if (updateBanner) updateBanner.style.display = show ? 'flex' : 'none'; }
