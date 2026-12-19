@@ -96,6 +96,10 @@
   const mFinishCable = $('mFinishCable');
   const mCancelCable = $('mCancelCable');
   const mConfirmScale = $('mConfirmScale');
+  const mCamRotControls = $('mCameraRotControls');
+  const mCamRotMinus = $('mCamRotMinus');
+  const mCamRotPlus = $('mCamRotPlus');
+  const mCamRotAngle = $('mCamRotAngle');
   const holdIndicator = $('holdIndicator');
   const apkVersionEl = $('apkVersion');
 
@@ -498,6 +502,32 @@
     const show = isMobileLayout() && state.tool === 'scale' && state.scalePoints.length === 2;
     mConfirmScale.style.display = show ? 'inline-flex' : 'none';
   }
+  function selectedCameraItem() {
+    if (!state.selected || state.selected.type !== 'device') return null;
+    const pageNum = state.selected.pageNum || state.pageNum;
+    const item = getDeviceById(state.selected.id, pageNum);
+    if (item && item.type === 'camera') return item;
+    return null;
+  }
+  function setSelectedCameraRotation(delta) {
+    const item = selectedCameraItem();
+    if (!item) return;
+    let rot = ((Number(item.rotation) || 0) + delta) % 360;
+    if (rot < 0) rot += 360;
+    item.rotation = rot;
+    drawMarkers(); drawRoutes(); renderSelectionProps();
+    updateMobileRotationControls();
+    setStatus(`Góc camera: ${rot}°`);
+  }
+  function updateMobileRotationControls() {
+    if (!isMobileLayout() || !mCameraRotControls) return;
+    const item = selectedCameraItem();
+    const show = !!item;
+    if (mCameraRotControls) mCameraRotControls.style.display = show ? 'block' : 'none';
+    if (!item) return;
+    const rot = ((Number(item.rotation) || 0) % 360 + 360) % 360;
+    if (mCamRotAngle) mCamRotAngle.textContent = rot + '°';
+  }
   function nearScaleHandle(clientX, clientY) {
     if (state.tool !== 'scale' || !state.scalePoints.length) return false;
     const p = pagePointAtClient(clientX, clientY);
@@ -764,7 +794,7 @@
       $('propName').addEventListener('input', e=>{ item.name = e.target.value; drawMarkers(); refreshTables(); });
       const pt = $('propType'); if (pt) pt.addEventListener('change', e=>{ item.type = e.target.value; if(item.type==='camera' && item.rotation===undefined) item.rotation=0; drawMarkers(); drawRoutes(); refreshTables(); renderSelectionProps(); });
       const pr = $('propRotation'); const prn = $('propRotationNum');
-      if (pr) { const syncRot = (val)=>{ item.rotation = ((Number(val)%360)+360)%360; pr.value=item.rotation; if(prn) prn.value=item.rotation; drawMarkers(); }; pr.addEventListener('input', e=>syncRot(e.target.value)); if(prn) prn.addEventListener('input', e=>syncRot(e.target.value)); }
+      if (pr) { const syncRot = (val)=>{ item.rotation = ((Number(val)%360)+360)%360; pr.value=item.rotation; if(prn) prn.value=item.rotation; drawMarkers(); updateMobileRotationControls(); }; pr.addEventListener('input', e=>syncRot(e.target.value)); if(prn) prn.addEventListener('input', e=>syncRot(e.target.value)); }
       $('propNote').addEventListener('input', e=>{ item.note = e.target.value; });
     } else if (sel.type === 'route') {
       const r = (pd.routes||[]).find(x=>x.id===sel.id);
@@ -793,6 +823,7 @@
       $('propRiser').addEventListener('change', e=>{ r.riserM=Number(e.target.value)||0; r.riserManual=true; refreshTables(); drawRoutes(); });
       $('propNote').addEventListener('input', e=>{ r.note=e.target.value; });
     }
+    updateMobileRotationControls();
   }
 
   function deleteRouteById(id, pageNum=state.pageNum){
@@ -1683,6 +1714,8 @@
     if (mFinishCable) mFinishCable.addEventListener('click', () => btnFinishCableToHub.click());
     if (mCancelCable) mCancelCable.addEventListener('click', () => btnCancelCable.click());
     if (mConfirmScale) mConfirmScale.addEventListener('click', (e) => { e.stopPropagation(); openScaleModal(); });
+    if (mCamRotMinus) mCamRotMinus.addEventListener('click', () => setSelectedCameraRotation(-15));
+    if (mCamRotPlus) mCamRotPlus.addEventListener('click', () => setSelectedCameraRotation(15));
     document.querySelectorAll('[data-mobile-tab]').forEach(b => {
       b.addEventListener('click', () => setMobileTab(b.dataset.mobileTab));
     });
@@ -1730,7 +1763,7 @@
     setupHoldGestures();
   }
 
-  const APP_VERSION = 'v1.4.2';
+  const APP_VERSION = 'v1.4.3';
   // -------------------- PWA update --------------------
   let pendingSW = null;
   function showUpdateBanner(show){ if (updateBanner) updateBanner.style.display = show ? 'flex' : 'none'; }
@@ -1788,6 +1821,7 @@
     setStatus('Sẵn sàng. Hãy tải file PDF bản vẽ để bắt đầu.');
     // expose for debug
     window.__cctvState = state;
+    window.__cctvDebug = { renderSelectionProps, updateMobileRotationControls, setSelectedCameraRotation, selectedCameraItem };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
