@@ -450,7 +450,12 @@
       routeLayer.add(line);
 
       // length label - avoid overlapping
-      const mid = route.points[Math.floor(route.points.length/2)];
+      // Use the true midpoint of the whole polyline (first -> last), not the
+      // middle point. For a 2-point route (device -> hub) that would otherwise
+      // be placed exactly on the hub, where the hub icon covers the label.
+      const p0 = route.points[0];
+      const p1 = route.points[route.points.length - 1];
+      const mid = { x: (p0[0] + p1[0]) / 2, y: (p0[1] + p1[1]) / 2 };
       const m = calcRouteMeters(route);
       const cross = (route.hubPage && route.devicePage && route.hubPage !== route.devicePage) ? ' (+thông tầng)' : '';
       const text = m.missingScale ? 'Chưa có tỉ lệ' : `${fmt(m.total,1)} m${cross}`;
@@ -1773,7 +1778,7 @@
     setupHoldGestures();
   }
 
-  const APP_VERSION = 'v1.4.4';
+  const APP_VERSION = 'v1.4.5';
   // -------------------- PWA update --------------------
   let pendingSW = null;
   function showUpdateBanner(show){ if (updateBanner) updateBanner.style.display = show ? 'flex' : 'none'; }
